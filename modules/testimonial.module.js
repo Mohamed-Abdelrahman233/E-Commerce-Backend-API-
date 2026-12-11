@@ -2,14 +2,14 @@ const mongoose = require("mongoose");
 
 const testimonialSchema = new mongoose.Schema(
   {
-    name: { type: String, required: [true, "Name is required"], trim: true },
+    name: { type: String, required: true, trim: true },
     rank: {
       type: Number,
-      required: [true, "Rating is required"],
-      min: [1, "Rating must be at least 1"],
-      max: [5, "Rating must not exceed 5"],
+      required: true,
+      min: 1,
+      max: 5,
     },
-    message: { type: String, required: [true, "Message is required"], trim: true },
+    message: { type: String, required: true, trim: true },
     status: {
       type: String,
       enum: ["pending", "accepted", "rejected"],
@@ -18,7 +18,7 @@ const testimonialSchema = new mongoose.Schema(
     product: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
-      default: null, // optional: the PDF is not clear if it belongs to a product or the store
+      default: null,
     },
     isDeleted: { type: Boolean, default: false },
     deletedAt: Date,

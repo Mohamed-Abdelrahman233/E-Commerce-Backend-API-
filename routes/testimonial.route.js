@@ -11,7 +11,7 @@ const { authanticate } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/role.middleware");
 
 router.post("/", authanticate, addTestimonial);
-router.get("/", getTestimonials); // public - accepted only
+router.get("/", getTestimonials);
 router.get("/admin/all", authanticate, authorize("admin"), getAllTestimonialsAdmin);
 router.patch("/:id/status", authanticate, authorize("admin"), updateTestimonialStatus);
 router.delete("/:id", authanticate, authorize("admin"), deleteTestimonial);

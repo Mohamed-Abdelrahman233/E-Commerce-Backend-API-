@@ -1,4 +1,4 @@
-// modules/user.module.js
+
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 
@@ -6,33 +6,30 @@ const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, "Name is required"],
+      required: true,
       trim: true,
-      minlength: [3, "Name must be at least 3 characters"],
-      maxlength: [50, "Name must not exceed 50 characters"],
+      minlength: 3,
+      maxlength: 50,
     },
     email: {
       type: String,
-      required: [true, "Email is required"],
+      required: true,
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\S+@\S+\.\S+$/, "Email is invalid"],
+      match: /^\S+@\S+\.\S+$/,
     },
     phone: {
       type: String,
-      required: [true, "Phone number is required"],
+      required: true,
       unique: true,
       trim: true,
-      match: [
-        /^01[0125][0-9]{8}$/,
-        "Phone must be a valid Egyptian mobile number (e.g. 01012345678)",
-      ],
+      match: /^01[0125][0-9]{8}$/,
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
-      minlength: [8, "Password must be at least 8 characters"],
+      required: true,
+      minlength: 8,
       select: false,
     },
     role: { type: String, enum: ["customer", "admin"], default: "customer" },
@@ -41,12 +38,12 @@ const userSchema = new mongoose.Schema(
       {
         street: {
           type: String,
-          required: [true, "Street is required"],
+          required: true,
           trim: true,
         },
         city: {
           type: String,
-          required: [true, "City is required"],
+          required: true,
           trim: true,
         },
         governorate: { type: String, trim: true },

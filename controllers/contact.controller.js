@@ -1,35 +1,15 @@
 const ContactMessage = require("../modules/contactMessage.module");
 
-// simple attempts limit: max 3 messages per hour per ip
-const hits = new Map(); // ip -> [timestamps]
-const WINDOW_MS = 60 * 60 * 1000;
-const MAX_HITS = 3;
-const isRateLimited = (ip) => {
-  const now = Date.now();
-  const times = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
-  times.push(now);
-  hits.set(ip, times);
-  return times.length > MAX_HITS;
-};
-
-// POST /api/contact [public]
-// "company" is a hidden field only bots fill (honeypot)
 exports.sendMessage = async (req, res) => {
   try {
     const { name, email, phone, message, company } = req.body;
 
-    // bot detected -> fake success, save nothing
     if (company) return res.status(201).json({ message: "message sent" });
 
     if (!name || !email || !message)
       return res
         .status(400)
         .json({ message: "name, email and message are required" });
-
-    if (isRateLimited(req.ip))
-      return res
-        .status(429)
-        .json({ message: "too many messages, try again later" });
 
     const msg = await ContactMessage.create({ name, email, phone, message });
     res.status(201).json({ message: "message sent", data: msg });
@@ -38,7 +18,6 @@ exports.sendMessage = async (req, res) => {
   }
 };
 
-// GET /api/contact [admin] optional ?isRead=false
 exports.getMessages = async (req, res) => {
   try {
     const filter = {};
@@ -52,7 +31,6 @@ exports.getMessages = async (req, res) => {
   }
 };
 
-// PATCH /api/contact/:id/read [admin]
 exports.markAsRead = async (req, res) => {
   try {
     const msg = await ContactMessage.findByIdAndUpdate(
@@ -68,7 +46,6 @@ exports.markAsRead = async (req, res) => {
   }
 };
 
-// PATCH /api/contact/:id/status [admin] pending or rejected
 exports.updateMessageStatus = async (req, res) => {
   try {
     const { status } = req.body;
@@ -90,7 +67,6 @@ exports.updateMessageStatus = async (req, res) => {
   }
 };
 
-// DELETE /api/contact/:id [admin] soft delete
 exports.deleteMessage = async (req, res) => {
   try {
     const msg = await ContactMessage.findByIdAndUpdate(req.params.id, {

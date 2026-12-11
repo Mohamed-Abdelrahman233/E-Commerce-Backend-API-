@@ -1,6 +1,5 @@
 const mongoose = require("mongoose");
 
-// one document only: the store settings (current active season)
 const settingSchema = new mongoose.Schema(
   {
     currentSeason: {

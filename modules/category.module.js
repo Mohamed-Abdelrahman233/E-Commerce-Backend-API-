@@ -4,10 +4,10 @@ const categorySchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, "Category name is required"],
+      required: true,
       trim: true,
-      minlength: [2, "Name must be at least 2 characters"],
-      maxlength: [50, "Name must not exceed 50 characters"],
+      minlength: 2,
+      maxlength: 50,
     },
     slug: {
       type: String,

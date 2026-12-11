@@ -1,7 +1,7 @@
 const Product = require("../modules/product.module");
 const Setting = require("../modules/setting.module");
-// needed to resolve category and subcategory slugs in the filters
 const Category = require("../modules/category.module");
+
 
 const hideStock = (product) => {
   const p = product.toObject ? product.toObject() : product;
@@ -10,7 +10,6 @@ const hideStock = (product) => {
   return p;
 };
 
-
 const getSeasonFilter = async () => {
   const setting = await Setting.findOne();
   const season = setting?.currentSeason || "all";
@@ -18,46 +17,31 @@ const getSeasonFilter = async () => {
   return { season: { $in: [season, "all"] } };
 };
 
+exports.productFilter = async (req) => {
+  const filter = { isAvailable: true, ...(await getSeasonFilter()) };
+  if (req.query.category) {
+    const main = await Category.findOne({ slug: req.query.category });
+    if (!main) return null;
+    filter.category = main._id;
+  }
+  if (req.query.subcategory) {
+    const sub = await Category.findOne({ slug: req.query.subcategory });
+    if (!sub) return null;
+    filter.subcategory = sub._id;
+  }
+  if (req.query.search)
+    filter.name = { $regex: req.query.search, $options: "i" };
+  return filter;
+};
+
 exports.getProducts = async (req, res) => {
   try {
-    const filter = { isAvailable: true, ...(await getSeasonFilter()) };
-    // category and subcategory filters take slugs (site links use slugs)
-    if (req.query.category) {
-      const main = await Category.findOne({ slug: req.query.category });
-      if (!main)
-        return res
-          .status(200)
-          .json({ results: 0, total: 0, page: 1, data: [] });
-      filter.category = main._id;
-    }
-    if (req.query.subcategory) {
-      const sub = await Category.findOne({ slug: req.query.subcategory });
-      if (!sub)
-        return res
-          .status(200)
-          .json({ results: 0, total: 0, page: 1, data: [] });
-      filter.subcategory = sub._id;
-    }
-    if (req.query.search)
-      filter.name = { $regex: req.query.search, $options: "i" };
-
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-
-    const products = await Product.find(filter).skip(skip).limit(limit);
-    const total = await Product.countDocuments(filter);
-    res.status(200).json({
-      results: products.length,
-      total,
-      page,
-      data: products.map(hideStock),
-    });
+    res.paginatedResults.data = res.paginatedResults.data.map(hideStock);
+    res.status(200).json(res.paginatedResults);
   } catch (err) {
     res.status(500).json({ message: "Internal server error" });
   }
 };
-
 
 exports.getNewArrivals = async (req, res) => {
   try {
@@ -72,8 +56,6 @@ exports.getNewArrivals = async (req, res) => {
   }
 };
 
-
-
 exports.getBestSellers = async (req, res) => {
   try {
     const products = await Product.find({
@@ -87,28 +69,20 @@ exports.getBestSellers = async (req, res) => {
   }
 };
 
+exports.adminProductFilter = (req) => {
+  const filter = {};
+  if (req.query.search)
+    filter.name = { $regex: req.query.search, $options: "i" };
+  return filter;
+};
 
 exports.getAllProductsAdmin = async (req, res) => {
   try {
-    const filter = {};
-    if (req.query.search)
-      filter.name = { $regex: req.query.search, $options: "i" };
-
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-
-    const products = await Product.find(filter).skip(skip).limit(limit);
-    const total = await Product.countDocuments(filter);
-    res
-      .status(200)
-      .json({ results: products.length, total, page, data: products });
+    res.status(200).json(res.paginatedResults);
   } catch (err) {
     res.status(500).json({ message: "Internal server error" });
   }
 };
-
-
 
 exports.addProduct = async (req, res) => {
   try {
@@ -130,7 +104,7 @@ exports.addProduct = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: "product image is required" });
     }
-    // the subcategory must belong to the chosen main category
+
     if (subcategory) {
       const sub = await Category.findById(subcategory);
       if (!sub || String(sub.parent) !== String(category))
@@ -153,7 +127,7 @@ exports.addProduct = async (req, res) => {
     });
     res.status(201).json({ message: "product added", data: product });
   } catch (err) {
-    // slug is unique -> same name twice hits a duplicate key error
+
     if (err.code === 11000)
       return res
         .status(409)
@@ -162,37 +136,26 @@ exports.addProduct = async (req, res) => {
   }
 };
 
-
-
 exports.updateProduct = async (req, res) => {
   try {
-    const allowed = [
-      "name",
-      "description",
-      "price",
-      "qty",
-      "category",
-      "subcategory",
-      "season",
-      "isAvailable",
-    ];
-    const updates = {};
-    allowed.forEach((f) => {
-      if (req.body[f] !== undefined) updates[f] = req.body[f];
-    });
-    if (req.file) updates.img = `/files/${req.file.filename}`;
+    const {
+      name,
+      description,
+      price,
+      qty,
+      category,
+      subcategory,
+      season,
+      isAvailable,
+    } = req.body;
 
-    // the subcategory must belong to the main category (same rule as addProduct)
-    if (req.body.category !== undefined || req.body.subcategory !== undefined) {
+    if (category !== undefined || subcategory !== undefined) {
       const current = await Product.findById(req.params.id);
       if (!current)
         return res.status(404).json({ message: "product not found" });
-      const mainId =
-        req.body.category !== undefined ? req.body.category : current.category;
+      const mainId = category !== undefined ? category : current.category;
       const subId =
-        req.body.subcategory !== undefined
-          ? req.body.subcategory
-          : current.subcategory;
+        subcategory !== undefined ? subcategory : current.subcategory;
       if (subId) {
         const sub = await Category.findById(subId);
         if (!sub || String(sub.parent) !== String(mainId))
@@ -201,6 +164,18 @@ exports.updateProduct = async (req, res) => {
             .json({ message: "subcategory must belong to the category" });
       }
     }
+
+    const updates = {
+      name,
+      description,
+      price,
+      qty,
+      category,
+      subcategory,
+      season,
+      isAvailable,
+    };
+    if (req.file) updates.img = `/files/${req.file.filename}`;
 
     const product = await Product.findByIdAndUpdate(req.params.id, updates, {
       new: true,
@@ -215,21 +190,17 @@ exports.updateProduct = async (req, res) => {
   }
 };
 
-
-
 exports.updateHomeSections = async (req, res) => {
   try {
-    const updates = {};
-    if (req.body.isNewArrival !== undefined)
-      updates.isNewArrival = req.body.isNewArrival;
-    if (req.body.isBestSeller !== undefined)
-      updates.isBestSeller = req.body.isBestSeller;
-    if (Object.keys(updates).length === 0)
+    const { isNewArrival, isBestSeller } = req.body;
+    if (isNewArrival === undefined && isBestSeller === undefined)
       return res.status(400).json({ message: "no fields to update" });
 
-    const product = await Product.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-    });
+    const product = await Product.findByIdAndUpdate(
+      req.params.id,
+      { isNewArrival, isBestSeller },
+      { new: true },
+    );
     if (!product)
       return res.status(404).json({ message: "product not found" });
 
@@ -239,15 +210,12 @@ exports.updateHomeSections = async (req, res) => {
   }
 };
 
-
-
 exports.deleteProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
     if (!product)
       return res.status(404).json({ message: "product not found" });
 
-    // free the slug so a new product can use it later
     product.isDeleted = true;
     product.deletedAt = new Date();
     product.slug = product.slug + "-deleted-" + Date.now();
@@ -258,8 +226,6 @@ exports.deleteProduct = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
-
-
 
 exports.getProductBySlug = async (req, res) => {
   try {

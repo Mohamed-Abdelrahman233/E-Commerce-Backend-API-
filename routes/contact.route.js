@@ -10,7 +10,7 @@ const router = express.Router();
 const { authanticate } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/role.middleware");
 
-router.post("/", sendMessage); // public
+router.post("/", sendMessage);
 router.get("/", authanticate, authorize("admin"), getMessages);
 router.patch("/:id/read", authanticate, authorize("admin"), markAsRead);
 router.patch("/:id/status", authanticate, authorize("admin"), updateMessageStatus);

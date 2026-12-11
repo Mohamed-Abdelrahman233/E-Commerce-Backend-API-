@@ -2,7 +2,6 @@ const Order = require("../modules/order.module");
 const User = require("../modules/user.module");
 const Product = require("../modules/product.module");
 
-
 const restoreStock = async (order) => {
   if (order.stockRestored) return;
   for (const item of order.items) {
@@ -12,8 +11,6 @@ const restoreStock = async (order) => {
   }
   order.stockRestored = true;
 };
-
-
 
 exports.checkout = async (req, res) => {
   try {
@@ -26,20 +23,39 @@ exports.checkout = async (req, res) => {
     const address = user.addresses.id(addressId);
     if (!address)
       return res.status(400).json({ message: "address not found" });
-
     const products = [];
     for (const item of user.cart) {
       const product = await Product.findById(item.product);
       if (!product || !product.isAvailable)
-        return res.status(400).json({ message: "product not available" });
+        return res.status(400).json({
+          code: "PRODUCT_UNAVAILABLE",
+          message: "product not available",
+        });
       if (product.qty < item.qty)
         return res.status(400).json({
+          code: "OUT_OF_STOCK",
           message: `not enough stock for ${product.name}`,
         });
       products.push(product);
     }
 
-    // take the stock atomically so two buyers cannot grab the last piece
+    if (Array.isArray(req.body.acknowledgedPrices)) {
+      const changed = [];
+      for (let i = 0; i < user.cart.length; i++) {
+        const ack = req.body.acknowledgedPrices.find(
+          (a) => a.productId === user.cart[i].product.toString(),
+        );
+        if (ack && ack.price !== products[i].price)
+          changed.push({
+            productId: products[i]._id,
+            name: products[i].name,
+            price: products[i].price,
+          });
+      }
+      if (changed.length)
+        return res.status(409).json({ code: "PRICE_CHANGED", items: changed });
+    }
+
     const taken = [];
     const items = [];
     let total = 0;
@@ -52,13 +68,14 @@ exports.checkout = async (req, res) => {
         { new: true },
       );
       if (!updated) {
-        // give back the stock already taken in this checkout
+
         for (const t of taken) {
           await Product.findByIdAndUpdate(t.product, {
             $inc: { qty: t.qty },
           });
         }
         return res.status(400).json({
+          code: "OUT_OF_STOCK",
           message: `not enough stock for ${product.name}`,
         });
       }
@@ -85,7 +102,7 @@ exports.checkout = async (req, res) => {
         total,
       });
     } catch (err) {
-      // order failed -> put all the taken stock back
+
       for (const t of taken) {
         await Product.findByIdAndUpdate(t.product, {
           $inc: { qty: t.qty },
@@ -103,8 +120,6 @@ exports.checkout = async (req, res) => {
   }
 };
 
-
-
 exports.getMyOrders = async (req, res) => {
   try {
     const orders = await Order.find({ user: req.user.id }).sort("-createdAt");
@@ -113,8 +128,6 @@ exports.getMyOrders = async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 };
-
-
 
 exports.getOrder = async (req, res) => {
   try {
@@ -133,8 +146,6 @@ exports.getOrder = async (req, res) => {
   }
 };
 
-
-
 exports.cancelOrder = async (req, res) => {
   try {
     const order = await Order.findOne({
@@ -148,7 +159,6 @@ exports.cancelOrder = async (req, res) => {
       return res.status(400).json({
         message: `cannot cancel an order in status: ${order.status}`,
       });
-
     order.status = "cancelled_by_user";
     await restoreStock(order);
     await order.save();
@@ -158,31 +168,19 @@ exports.cancelOrder = async (req, res) => {
   }
 };
 
-
+exports.orderFilter = (req) => {
+  const filter = {};
+  if (req.query.status) filter.status = req.query.status;
+  return filter;
+};
 
 exports.getAllOrders = async (req, res) => {
   try {
-    const filter = {};
-    if (req.query.status) filter.status = req.query.status;
-
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-
-    const orders = await Order.find(filter)
-      .sort("-createdAt")
-      .skip(skip)
-      .limit(limit);
-    const total = await Order.countDocuments(filter);
-    res
-      .status(200)
-      .json({ results: orders.length, total, page, data: orders });
+    res.status(200).json(res.paginatedResults);
   } catch (err) {
     res.status(500).json({ message: "Internal server error" });
   }
 };
-
-
 
 exports.updateOrderStatus = async (req, res) => {
   try {

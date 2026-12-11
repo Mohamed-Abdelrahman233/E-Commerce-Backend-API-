@@ -8,7 +8,7 @@ const pageSchema = new mongoose.Schema(
       unique: true,
       enum: ["terms", "privacy", "copyrights"],
     },
-    title: { type: String, required: [true, "Title is required"], trim: true },
+    title: { type: String, required: true, trim: true },
     content: { type: String, default: "" },
   },
   { timestamps: true },

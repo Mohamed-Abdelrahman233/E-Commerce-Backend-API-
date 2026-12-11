@@ -1,7 +1,6 @@
 const Testimonial = require("../modules/testimonial.module");
 const Product = require("../modules/product.module");
 
-// POST /api/testimonials [user] body: { rank, message, product? }
 exports.addTestimonial = async (req, res) => {
   try {
     const { rank, message, product } = req.body;
@@ -25,7 +24,6 @@ exports.addTestimonial = async (req, res) => {
   }
 };
 
-// GET /api/testimonials [public] accepted only, optional ?product=slug
 exports.getTestimonials = async (req, res) => {
   try {
     const filter = { status: "accepted" };
@@ -42,11 +40,10 @@ exports.getTestimonials = async (req, res) => {
   }
 };
 
-// GET /api/testimonials/admin/all [admin] pending first
 exports.getAllTestimonialsAdmin = async (req, res) => {
   try {
     const testimonials = await Testimonial.find().sort("-createdAt");
-    // pending reviews first, then the rest
+
     const pending = testimonials.filter((t) => t.status === "pending");
     const rest = testimonials.filter((t) => t.status !== "pending");
     res.status(200).json({ data: [...pending, ...rest] });
@@ -55,7 +52,6 @@ exports.getAllTestimonialsAdmin = async (req, res) => {
   }
 };
 
-// PATCH /api/testimonials/:id/status [admin] accept or reject
 exports.updateTestimonialStatus = async (req, res) => {
   try {
     const { status } = req.body;
@@ -78,7 +74,6 @@ exports.updateTestimonialStatus = async (req, res) => {
   }
 };
 
-// DELETE /api/testimonials/:id [admin] soft delete
 exports.deleteTestimonial = async (req, res) => {
   try {
     const testimonial = await Testimonial.findByIdAndUpdate(req.params.id, {

@@ -9,7 +9,7 @@ const router = express.Router();
 const { authanticate } = require("../middlewares/auth.middleware");
 const { authorize } = require("../middlewares/role.middleware");
 
-router.get("/", getLinks); // public
+router.get("/", getLinks);
 router.post("/", authanticate, authorize("admin"), addLink);
 router.patch("/:id", authanticate, authorize("admin"), updateLink);
 router.delete("/:id", authanticate, authorize("admin"), deleteLink);

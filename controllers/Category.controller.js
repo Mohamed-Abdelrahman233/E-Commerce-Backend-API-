@@ -9,7 +9,7 @@ exports.addCategory = async (req, res) => {
     if (!name)
       return res.status(400).json({ message: "name is required" });
     let slug = name.toLowerCase().split(" ").join("-");
-    // a subcategory gets "parentslug-" in front of its slug
+
     if (parent) {
       const parentCategory = await Category.findById(parent);
       if (!parentCategory || parentCategory.parent)
@@ -22,7 +22,7 @@ exports.addCategory = async (req, res) => {
     const category = await Category.create({ name, slug, image, parent });
     res.status(201).json({ message: "Category added", data: category });
   } catch (err) {
-    // slug is unique -> same name twice hits a duplicate key error
+
     if (err.code === 11000)
       return res
         .status(409)
@@ -77,10 +77,8 @@ exports.getCategoryBySlug = async (req, res) => {
 
 exports.updateCategory = async (req, res) => {
   try {
-    const updates = {};
-    if (req.body.name !== undefined) updates.name = req.body.name;
-    if (req.body.isAvailable !== undefined)
-      updates.isAvailable = req.body.isAvailable;
+    const { name, isAvailable } = req.body;
+    const updates = { name, isAvailable };
     if (req.file) updates.image = `/files/${req.file.filename}`;
 
     const category = await Category.findByIdAndUpdate(
@@ -107,7 +105,7 @@ exports.deleteCategory = async (req, res) => {
         .status(400)
         .json({ message: "Category has subcategories, delete them first" });
 
-    // check both: products using it as category or as subcategory
+
     const hasProducts = await Product.findOne({
       $or: [{ category: req.params.id }, { subcategory: req.params.id }],
     });
@@ -120,7 +118,7 @@ exports.deleteCategory = async (req, res) => {
     if (!category)
       return res.status(404).json({ message: "Category not found" });
 
-    // free the slug so a new category can use it later
+
     category.isDeleted = true;
     category.deletedAt = new Date();
     category.slug = category.slug + "-deleted-" + Date.now();

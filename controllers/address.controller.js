@@ -1,6 +1,5 @@
 const User = require("../modules/user.module");
 
-
 exports.addAddress = async (req, res) => {
   try {
     const { street, city, governorate } = req.body;
@@ -25,8 +24,6 @@ exports.addAddress = async (req, res) => {
   }
 };
 
-
-
 exports.updateAddress = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -50,7 +47,6 @@ exports.updateAddress = async (req, res) => {
   }
 };
 
-
 exports.deleteAddress = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -60,7 +56,7 @@ exports.deleteAddress = async (req, res) => {
 
     const wasDefault = address.isDefault;
     address.deleteOne();
-    // if the default address was removed, make the first one default
+
     if (wasDefault && user.addresses.length > 0) {
       user.addresses[0].isDefault = true;
     }
@@ -70,7 +66,6 @@ exports.deleteAddress = async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 };
-
 
 exports.setDefaultAddress = async (req, res) => {
   try {

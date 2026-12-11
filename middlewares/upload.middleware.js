@@ -2,7 +2,6 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 
-if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
   const allow = [".jpg", ".png", ".webp", ".jpeg"];

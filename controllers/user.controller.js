@@ -1,4 +1,5 @@
 const User = require("../modules/user.module");
+const bcrypt = require("bcrypt");
 
 exports.addUser = (role) => {
   return async (req, res) => {
@@ -41,12 +42,7 @@ exports.getUser = async (req, res) => {
 
 exports.getAllUsers = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-    const users = await User.find().skip(skip).limit(limit);
-    const total = await User.countDocuments();
-    res.status(200).json({ results: users.length, total, page, data: users });
+    res.status(200).json(res.paginatedResults);
   } catch (err) {
     res.status(500).json({ message: "Internal server error" });
   }
@@ -57,17 +53,14 @@ exports.getAllUsers = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { name, email, phone } = req.body;
-    const updates = {};
-    if (name !== undefined) updates.name = name;
-    if (email !== undefined) updates.email = email;
-    if (phone !== undefined) updates.phone = phone;
-    if (Object.keys(updates).length === 0) {
+    if (name === undefined && email === undefined && phone === undefined) {
       return res.status(400).json({ message: "no fields to update" });
     }
-    const user = await User.findByIdAndUpdate(req.user.id, updates, {
-      new: true,
-      runValidators: true,
-    });
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { name, email, phone },
+      { new: true, runValidators: true },
+    );
     if (!user) return res.status(404).json({ message: "User not found" });
     res.status(200).json({ message: "User updated", data: user });
   } catch (err) {
@@ -114,9 +107,44 @@ exports.updatePassword = async (req, res) => {
 
 
 
+exports.updateUserByAdmin = async (req, res) => {
+  try {
+    const { name, email, phone, password } = req.body;
+    if (
+      name === undefined &&
+      email === undefined &&
+      phone === undefined &&
+      password === undefined
+    ) {
+      return res.status(400).json({ message: "no fields to update" });
+    }
+    const updates = { name, email, phone };
+    if (password !== undefined)
+      updates.password = await bcrypt.hash(password, 12);
+    const user = await User.findByIdAndUpdate(req.params.id, updates, {
+      new: true,
+      runValidators: true,
+    });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.status(200).json({ message: "User updated", data: user });
+  } catch (err) {
+    if (err.code === 11000) {
+      const field = Object.keys(err.keyPattern)[0];
+      return res.status(409).json({ message: `This ${field} is already in use` });
+    }
+    if (err.name === "ValidationError") {
+      const messages = Object.values(err.errors).map((e) => e.message);
+      return res.status(400).json({ message: messages });
+    }
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+
+
 exports.deleteMe = async (req, res) => {
   try {
-    // free the unique fields so the person can sign up again later
+
     await User.findByIdAndUpdate(req.user.id, {
       isDeleted: true,
       deletedAt: new Date(),

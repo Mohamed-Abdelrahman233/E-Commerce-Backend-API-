@@ -4,12 +4,12 @@ const faqSchema = new mongoose.Schema(
   {
     question: {
       type: String,
-      required: [true, "Question is required"],
+      required: true,
       trim: true,
     },
     answer: {
       type: String,
-      required: [true, "Answer is required"],
+      required: true,
       trim: true,
     },
     isDeleted: { type: Boolean, default: false },

@@ -1,14 +1,14 @@
-// modules/product.module.js
+
 const mongoose = require("mongoose");
 
 const productSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, "Product name is required"],
+      required: true,
       trim: true,
-      minlength: [2, "Name must be at least 2 characters"],
-      maxlength: [100, "Name must not exceed 100 characters"],
+      minlength: 2,
+      maxlength: 100,
     },
     slug: {
       type: String,
@@ -17,25 +17,25 @@ const productSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    img: { type: String, required: [true, "Product image is required"] },
+    img: { type: String, required: true },
     description: { type: String, trim: true },
     price: {
       type: Number,
-      required: [true, "Price is required"],
-      min: [0, "Price cannot be negative"],
+      required: true,
+      min: 0,
     },
     qty: {
       type: Number,
-      required: [true, "Quantity is required"],
-      min: [0, "Quantity cannot be negative"],
+      required: true,
+      min: 0,
       default: 0,
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
-      required: [true, "Category is required"],
+      required: true,
     },
-    // optional subcategory inside the main category
+
     subcategory: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
@@ -51,7 +51,7 @@ const productSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// hide deleted products from every find
+
 productSchema.pre(/^(find|count)/, function () {
   if (!this.getOptions().withDeleted) this.where({ isDeleted: false });
 });

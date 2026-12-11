@@ -1,33 +1,30 @@
-// modules/socialLink.module.js
+
 const mongoose = require("mongoose");
 
 const socialLinkSchema = new mongoose.Schema(
   {
     platform: {
       type: String,
-      required: [true, "Platform is required"],
+      required: true,
       lowercase: true,
       trim: true,
-      enum: {
-        values: [
-          "facebook",
-          "instagram",
-          "x",
-          "youtube",
-          "tiktok",
-          "linkedin",
-          "whatsapp",
-          "telegram",
-          "snapchat",
-        ],
-        message: "Platform is not supported",
-      },
+      enum: [
+        "facebook",
+        "instagram",
+        "x",
+        "youtube",
+        "tiktok",
+        "linkedin",
+        "whatsapp",
+        "telegram",
+        "snapchat",
+      ],
     },
     url: {
       type: String,
-      required: [true, "URL is required"],
+      required: true,
       trim: true,
-      match: [/^https?:\/\/\S+$/, "URL must start with http:// or https://"],
+      match: /^https?:\/\/\S+$/,
     },
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false },

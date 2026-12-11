@@ -1,6 +1,5 @@
 const FAQ = require("../modules/FAQ.module");
 
-// GET /api/faqs [public]
 exports.getFaqs = async (req, res) => {
   try {
     const faqs = await FAQ.find();
@@ -10,7 +9,6 @@ exports.getFaqs = async (req, res) => {
   }
 };
 
-// POST /api/faqs [admin] body: { question, answer }
 exports.addFaq = async (req, res) => {
   try {
     const { question, answer } = req.body;
@@ -26,19 +24,17 @@ exports.addFaq = async (req, res) => {
   }
 };
 
-// PATCH /api/faqs/:id [admin] edit question or answer
 exports.updateFaq = async (req, res) => {
   try {
-    const updates = {};
-    if (req.body.question !== undefined) updates.question = req.body.question;
-    if (req.body.answer !== undefined) updates.answer = req.body.answer;
-    if (Object.keys(updates).length === 0)
+    const { question, answer } = req.body;
+    if (question === undefined && answer === undefined)
       return res.status(400).json({ message: "no fields to update" });
 
-    const faq = await FAQ.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true,
-    });
+    const faq = await FAQ.findByIdAndUpdate(
+      req.params.id,
+      { question, answer },
+      { new: true, runValidators: true },
+    );
     if (!faq) return res.status(404).json({ message: "faq not found" });
 
     res.status(200).json({ message: "faq updated", data: faq });
@@ -47,7 +43,6 @@ exports.updateFaq = async (req, res) => {
   }
 };
 
-// DELETE /api/faqs/:id [admin] soft delete
 exports.deleteFaq = async (req, res) => {
   try {
     const faq = await FAQ.findByIdAndUpdate(req.params.id, {

@@ -1,10 +1,8 @@
 const User = require("../modules/user.module");
 const Product = require("../modules/product.module");
-// needed to check product ids in mergeCart
+
 const mongoose = require("mongoose");
 
-// build the response item: old vs current price + availability flags
-// (product becomes null when it is deleted or hidden)
 const cartItemResponse = (item) => {
   const p = item.product;
   const base = {
@@ -21,7 +19,7 @@ const cartItemResponse = (item) => {
     img: p.img,
     price: p.price,
   };
-  if (p.qty <= 3) product.stock = p.qty; // show stock only when 3 or less
+  if (p.qty <= 3) product.stock = p.qty;
   return {
     ...base,
     product,
@@ -32,7 +30,6 @@ const cartItemResponse = (item) => {
   };
 };
 
-// GET /api/cart
 exports.getCart = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).populate("cart.product");
@@ -42,13 +39,12 @@ exports.getCart = async (req, res) => {
   }
 };
 
-// POST /api/cart  body: { productId, qty }
 exports.addToCart = async (req, res) => {
   try {
     const { productId, qty } = req.body;
     if (!productId)
       return res.status(400).json({ message: "productId is required" });
-    // qty must be a whole number, default 1
+
     if (qty !== undefined && (!Number.isInteger(qty) || qty < 1))
       return res
         .status(400)
@@ -64,7 +60,7 @@ exports.addToCart = async (req, res) => {
       (i) => i.product.toString() === productId,
     );
     if (existing) {
-      // keep the price saved when the item was first added
+
       existing.qty += amount;
     } else {
       user.cart.push({
@@ -80,7 +76,6 @@ exports.addToCart = async (req, res) => {
   }
 };
 
-// PATCH /api/cart/:productId  body: { qty }
 exports.updateCartItem = async (req, res) => {
   try {
     const { qty } = req.body;
@@ -104,7 +99,6 @@ exports.updateCartItem = async (req, res) => {
   }
 };
 
-// DELETE /api/cart/:productId
 exports.removeCartItem = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -124,8 +118,59 @@ exports.removeCartItem = async (req, res) => {
   }
 };
 
-// POST /api/cart/merge  body: { items: [{ productId, qty }] }
-// guest cart merge after login - price always comes from the DB
+exports.validateCart = async (req, res) => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items))
+      return res.status(400).json({ message: "items must be an array" });
+
+    const data = [];
+    for (const item of items) {
+      if (!mongoose.isValidObjectId(item.productId)) {
+        data.push({
+          productId: item.productId,
+          isDeleted: true,
+          isAvailable: false,
+          inStock: false,
+        });
+        continue;
+      }
+      const product = await Product.findById(item.productId);
+      if (!product) {
+        data.push({
+          productId: item.productId,
+          isDeleted: true,
+          isAvailable: false,
+          inStock: false,
+        });
+        continue;
+      }
+      data.push({
+        productId: product._id,
+        name: product.name,
+        slug: product.slug,
+        img: product.img,
+        price: product.price,
+        qty: item.qty,
+        stock: product.qty,
+        isDeleted: false,
+        isAvailable: product.isAvailable,
+        inStock: product.qty > 0,
+        enoughStock: product.qty >= item.qty,
+        priceChanged:
+          item.lastSeenPrice !== undefined &&
+          item.lastSeenPrice !== product.price,
+        lastSeenPrice: item.lastSeenPrice,
+      });
+    }
+    res.status(200).json({ data });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+};
+
+
+
 exports.mergeCart = async (req, res) => {
   try {
     const { items } = req.body;
@@ -134,16 +179,16 @@ exports.mergeCart = async (req, res) => {
 
     const user = await User.findById(req.user.id);
     for (const item of items) {
-      // skip items with a bad id or a bad qty
+
       if (!mongoose.isValidObjectId(item.productId)) continue;
       if (!Number.isInteger(item.qty) || item.qty < 1) continue;
       const product = await Product.findById(item.productId);
-      if (!product || !product.isAvailable) continue; // skip bad products
+      if (!product || !product.isAvailable) continue;
       const existing = user.cart.find(
         (i) => i.product.toString() === item.productId,
       );
       if (existing) {
-        // keep the price saved when the item was first added
+
         existing.qty += item.qty;
       } else {
         user.cart.push({

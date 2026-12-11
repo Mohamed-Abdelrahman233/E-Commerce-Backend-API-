@@ -3,10 +3,8 @@ const Setting = require("../modules/setting.module");
 const Testimonial = require("../modules/testimonial.module");
 const ContactMessage = require("../modules/contactMessage.module");
 
-// statuses that never count as a sale
 const NOT_SOLD = ["cancelled_by_user", "cancelled_by_admin", "rejected", "refund"];
 
-// sales of one period: orders count, total revenue, per-product breakdown
 const getSales = async (from, to) => {
   const orders = await Order.find({
     createdAt: { $gte: from, $lte: to },
@@ -27,7 +25,6 @@ const getSales = async (from, to) => {
   return { orders: orders.length, revenue, products: Object.values(products) };
 };
 
-// read ?from&to= dates or reply with an error response and return null
 const getRange = (req, res) => {
   const from = new Date(req.query.from);
   const to = new Date(req.query.to);
@@ -35,11 +32,10 @@ const getRange = (req, res) => {
     res.status(400).json({ message: "from and to dates are required" });
     return null;
   }
-  to.setHours(23, 59, 59, 999); // include the whole "to" day
+  to.setHours(23, 59, 59, 999);
   return { from, to };
 };
 
-// GET /api/admin/reports/sales?from=&to=
 exports.salesReport = async (req, res) => {
   try {
     const range = getRange(req, res);
@@ -51,8 +47,6 @@ exports.salesReport = async (req, res) => {
   }
 };
 
-// GET /api/admin/reports/compare?from=&to=
-// compare the selected period with the one right before it (same length)
 exports.compareReport = async (req, res) => {
   try {
     const range = getRange(req, res);
@@ -80,7 +74,6 @@ exports.compareReport = async (req, res) => {
   }
 };
 
-// GET /api/admin/dashboard
 exports.dashboard = async (req, res) => {
   try {
     const pendingOrders = await Order.countDocuments({ status: "pending" });
@@ -98,18 +91,16 @@ exports.dashboard = async (req, res) => {
   }
 };
 
-// GET /api/admin/settings
 exports.getSettings = async (req, res) => {
   try {
     let setting = await Setting.findOne();
-    if (!setting) setting = await Setting.create({}); // first run
+    if (!setting) setting = await Setting.create({});
     res.status(200).json({ data: setting });
   } catch (err) {
     res.status(500).json({ message: "Internal server error" });
   }
 };
 
-// PATCH /api/admin/settings/season
 exports.updateSeason = async (req, res) => {
   try {
     const { season } = req.body;
